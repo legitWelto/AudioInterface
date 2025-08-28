@@ -1,4 +1,3 @@
-// Declare variable to store audio player
 let audioPlayer;
 let delayInput;
 let loopCheckboxes = [];
@@ -7,12 +6,20 @@ let sections = [
   { name: 'Main Part', start: 180, end: 215 },
   { name: 'Main Part 2', start: 208, end: 225 },
   { name: 'Main Part 3', start: 222, end: 240 },
-  { name: 'End', start: 278, end: 339 },
+  { name: 'End', start: 302, end: 339 },
 ];
 
 let loopDelayMs = 4000; // delay before looping
 let loopTimeoutId = null;
 let currentSpeed = 100;
+
+// helper: format seconds to MM:SS
+function formatTime(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  let m = Math.floor(s / 60);
+  let sec = s % 60;
+  return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+}
 
 function setup() {
   noCanvas();
@@ -85,7 +92,234 @@ function setup() {
   // Audio
   audioPlayer = createAudio("song2.mp3");
   audioPlayer.parent(main);
-  audioPlayer.showControls();
+  // hide default browser controls and build custom UI
+  audioPlayer.elt.controls = false;
+
+  // Custom player container
+  let playerDiv = createDiv().addClass('player');
+  playerDiv.parent(main);
+
+  // Player controls row (play/pause + time)
+  let controlsRow = createDiv().addClass('player-controls');
+  controlsRow.parent(playerDiv);
+
+  let playBtn = createButton('Play').addClass('play-toggle');
+  playBtn.parent(controlsRow);
+
+  let timeDisplay = createDiv('00:00 / 00:00').addClass('time-display');
+  timeDisplay.parent(controlsRow);
+
+  // play/pause behavior
+  playBtn.mousePressed(() => {
+    if (audioPlayer.elt.paused) {
+      audioPlayer.play();
+      playBtn.html('Pause');
+      playBtn.removeClass('paused');
+    } else {
+      audioPlayer.pause();
+      playBtn.html('Play');
+      playBtn.addClass('paused');
+    }
+  });
+
+  // Timeline
+  let timeline = createDiv().addClass('timeline');
+  timeline.parent(playerDiv);
+  let track = createDiv().addClass('timeline-track');
+  track.parent(timeline);
+  let progress = createDiv().addClass('timeline-progress');
+  progress.parent(timeline);
+  let handle = createDiv().addClass('timeline-handle');
+  handle.parent(timeline);
+
+  // Zoom overlay for long-press precision seeking
+  let zoomOverlay = createDiv().addClass('timeline-zoom');
+  zoomOverlay.parent(document.body);
+  let zoomBigTime = createDiv('00:00').addClass('big-time');
+  zoomBigTime.parent(zoomOverlay);
+  let zoomTrack = createDiv().addClass('track');
+  zoomTrack.parent(zoomOverlay);
+  let zoomProgress = createDiv().addClass('progress');
+  zoomProgress.parent(zoomTrack);
+  let zoomCenterLine = createDiv().addClass('zoom-center');
+  zoomCenterLine.parent(zoomTrack);
+  let zoomHandle = createDiv().addClass('zoom-handle');
+  zoomHandle.parent(zoomTrack);
+
+  // timeline interaction state
+  let isPointerDown = false;
+  let pointerId = null;
+  let longPressTimer = null;
+  let zoomVisible = false;
+  let zoomBaseTime = 0; // center time when zoom opened
+  let zoomRangeSeconds = 30; // max left/right seconds from center
+
+  function updateUIFromTime() {
+    let dur = audioPlayer.duration() || 1;
+    let t = audioPlayer.time() || 0;
+    let percent = Math.max(0, Math.min(1, t / dur)) * 100;
+    progress.style('width', percent + '%');
+    // handle position must consider left offset (6px) from CSS; approximate by percent
+    handle.style('left', percent + '%');
+    // also update zoom overlay when visible
+    if (zoomVisible) {
+      // compute left/right bounds around base
+      let base = zoomBaseTime || t;
+      let left = Math.max(0, base - zoomRangeSeconds);
+      let right = Math.min(dur, base + zoomRangeSeconds);
+      // if clipped at either edge, map the full width linearly to left..right
+      let zoomFrac = (t - left) / Math.max(0.0001, (right - left));
+      zoomProgress.style('width', (Math.max(0, Math.min(1, zoomFrac)) * 100) + '%');
+
+      let handleLeftPct = 0;
+      if (left === 0 || right === dur) {
+        // clipped: linear mapping
+        handleLeftPct = Math.max(0, Math.min(1, (t - left) / Math.max(0.0001, (right - left)))) * 100;
+        zoomCenterLine.style('display', 'none');
+      } else {
+        // symmetric: keep base visually centered; map t within [base-zoomRange, base+zoomRange]
+        let offsetFrac = (t - base) / (zoomRangeSeconds * 2) + 0.5; // map to 0..1
+        handleLeftPct = Math.max(0, Math.min(1, offsetFrac)) * 100;
+        zoomCenterLine.style('display', 'block');
+      }
+      zoomHandle.style('left', handleLeftPct + '%');
+      zoomBigTime.html(formatTime(t));
+    }
+
+    // update play button state if playback changed externally
+    if (audioPlayer.elt.paused) {
+      playBtn.html('Play');
+      playBtn.addClass('paused');
+    } else {
+      playBtn.html('Pause');
+      playBtn.removeClass('paused');
+    }
+
+    // update time display in mm:ss
+    function fmt(s) {
+      s = Math.max(0, Math.floor(s || 0));
+      let m = Math.floor(s / 60);
+      let sec = s % 60;
+      return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+    }
+    timeDisplay.html(`${fmt(t)} / ${fmt(dur)}`);
+  }
+
+  // pointer helpers
+  function seekFromElement(el, clientX) {
+    let rect = el.elt.getBoundingClientRect();
+    let x = clientX - rect.left; // relative to element
+    let w = rect.width;
+    let dur = audioPlayer.duration() || 1;
+
+    if (!zoomVisible) {
+      // normal timeline: full-range seek
+      let leftPad = 6; let rightPad = 6; let innerW = Math.max(1, w - leftPad - rightPad);
+      let frac = Math.max(0, Math.min(1, (x - leftPad) / innerW));
+      let newTime = frac * dur;
+      jumpTo(newTime);
+      updateUIFromTime();
+      return;
+    }
+
+    // Zoom mode: center is zoomBaseTime; map x relative to center to +/- zoomRangeSeconds
+    // center point is at rect.left + w/2
+    let centerX = rect.left + w / 2;
+    let dx = clientX - centerX;
+    // map dx to -zoomRangeSeconds .. +zoomRangeSeconds based on half-width
+    let half = w / 2;
+    let pct = Math.max(-1, Math.min(1, dx / half));
+    // compute potential left/right bounds
+    let left = Math.max(0, zoomBaseTime - zoomRangeSeconds);
+    let right = Math.min(dur, zoomBaseTime + zoomRangeSeconds);
+
+    let newTime;
+    if (left === 0 || right === dur) {
+      // clipped: map full width linearly to left..right
+      let localX = clientX - rect.left;
+      let localFrac = Math.max(0, Math.min(1, localX / w));
+      newTime = left + localFrac * (right - left);
+    } else {
+      // centered mapping: pct -> offsetSeconds
+      let offsetSeconds = pct * zoomRangeSeconds;
+      newTime = Math.max(0, Math.min(dur, zoomBaseTime + offsetSeconds));
+    }
+    jumpTo(newTime);
+    updateUIFromTime();
+  }
+
+  // pointer event handlers
+  timeline.elt.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    isPointerDown = true;
+    pointerId = e.pointerId;
+    timeline.elt.setPointerCapture(pointerId);
+
+    // start long-press timer (350ms)
+    longPressTimer = setTimeout(() => {
+  // open zoom overlay and lock center time
+  zoomBaseTime = audioPlayer.time() || 0;
+  zoomOverlay.addClass('visible');
+  zoomVisible = true;
+  updateUIFromTime();
+    }, 350);
+
+    // immediate seek so users can tap to jump
+    seekFromElement(timeline, e.clientX);
+  });
+
+  timeline.elt.addEventListener('pointermove', (e) => {
+    if (!isPointerDown) return;
+    // if zoom visible, seek using zoom track (wider)
+    if (zoomVisible) {
+      seekFromElement(zoomTrack, e.clientX);
+    } else {
+      seekFromElement(timeline, e.clientX);
+    }
+  });
+
+  timeline.elt.addEventListener('pointerup', (e) => {
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+    if (isPointerDown) {
+      isPointerDown = false;
+      try { timeline.elt.releasePointerCapture(pointerId); } catch (err) {}
+      pointerId = null;
+    }
+    if (zoomVisible) {
+      // keep the chosen time but close zoom; further large jumps require a new press
+      zoomOverlay.removeClass('visible');
+      zoomVisible = false;
+    }
+  });
+
+  // Also allow pointer interactions on the zoom overlay itself while visible
+  zoomTrack.elt.addEventListener('pointermove', (e) => {
+  if (!zoomVisible) return;
+  seekFromElement(zoomTrack, e.clientX);
+  });
+
+  zoomTrack.elt.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    // when interacting directly with zoom, keep it visible
+    if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  // set baseTime to current center when user starts interacting directly
+  zoomBaseTime = audioPlayer.time() || 0;
+  zoomOverlay.addClass('visible');
+  zoomVisible = true;
+  seekFromElement(zoomTrack, e.clientX);
+  });
+
+  zoomTrack.elt.addEventListener('pointerup', (e) => {
+    // hide overlay when user lifts pointer
+    if (zoomVisible) {
+      zoomOverlay.removeClass('visible');
+      zoomVisible = false;
+    }
+  });
+
+  // update UI periodically and when audio plays
+  setInterval(updateUIFromTime, 120);
+  audioPlayer.elt.addEventListener('timeupdate', updateUIFromTime);
   setSpeedFromInput();
 }
 
