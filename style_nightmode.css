@@ -31,8 +31,10 @@ body {
   }
   
   input[type="text"], input[type="number"], button {
-    padding: 0.5rem;
-    font-size: 1rem;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
+    font-size: 1.05rem;
     background-color: #2a2a2a;
     color: #f0f0f0;
     border: 1px solid #444;
@@ -54,11 +56,14 @@ body {
     margin-top: 1rem;
     display: block;
     color: #cccccc;
+    font-size: 1rem;
   }
   
   input[type="checkbox"] {
     margin-right: 0.5rem;
     accent-color: #0a84ff;
+    width: 20px;
+    height: 20px;
   }
   
   /* Timeline / seek bar styles (dark theme) */
@@ -77,8 +82,8 @@ body {
   .timeline {
     position: relative;
     width: 100%;
-    height: 28px;
-    border-radius: 14px;
+    height: 36px;
+    border-radius: 18px;
     background: linear-gradient(90deg, #1b1b1b, #262626);
     overflow: visible;
     touch-action: none;
@@ -90,9 +95,9 @@ body {
     right: 6px;
     top: 50%;
     transform: translateY(-50%);
-    height: 8px;
+    height: 10px;
     background: #2b2b2b;
-    border-radius: 4px;
+    border-radius: 5px;
   }
 
   .timeline-progress {
@@ -100,9 +105,9 @@ body {
     left: 6px;
     top: 50%;
     transform: translateY(-50%);
-    height: 8px;
+    height: 10px;
     background: #0a84ff;
-    border-radius: 4px 0 0 4px;
+    border-radius: 5px 0 0 5px;
     width: 0%;
   }
 
@@ -110,8 +115,8 @@ body {
     position: absolute;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     background: #121212;
     border: 3px solid #0a84ff;
     border-radius: 50%;
@@ -123,10 +128,11 @@ body {
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
-    bottom: 20%;
+    top: 0;
+    bottom: auto;
     width: 90%;
     max-width: 900px;
-    height: 72px;
+    height: 80px;
     background: rgba(18,18,18,0.98);
     border-radius: 10px;
     padding: 12px 16px;
@@ -138,11 +144,11 @@ body {
 
   .timeline-zoom.visible { display: flex; }
 
-  .timeline-zoom .track { flex: 1; height: 12px; border-radius: 6px; background: #222; position: relative; }
-  .timeline-zoom .progress { position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 12px; background: #0a84ff; border-radius: 6px; }
+  .timeline-zoom .track { flex: 1; height: 16px; border-radius: 8px; background: #222; position: relative; }
+  .timeline-zoom .progress { position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 16px; background: #0a84ff; border-radius: 8px; }
 
   .timeline-zoom .big-time {
-    font-size: 1.15rem;
+    font-size: 1.25rem;
     font-weight: 700;
     margin-right: 12px;
     min-width: 96px;
@@ -162,8 +168,8 @@ body {
     position: absolute;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     background: #121212;
     border: 3px solid #0a84ff;
     border-radius: 50%;
@@ -185,16 +191,32 @@ body {
       border-radius: 0;
       box-shadow: none;
     }
-    .timeline { height: 36px; }
-    .timeline-handle { width: 20px; height: 20px; }
-    .controls { gap: 0.4rem; }
-    button { padding: 0.6rem; }
-    input[type="number"] {
-      box-sizing: border-box;
-      min-width: 62px;
-      min-height: 44px;
-      font-size: 16px;
+    .timeline { height: 44px; }
+    .timeline-handle { width: 24px; height: 24px; }
+    .controls { gap: 0.5rem; }
+    .controls label {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 1.05rem;
     }
+    button, input[type="text"], input[type="number"] {
+      min-height: 52px;
+      padding: 0.75rem 0.85rem;
+      font-size: 1.1rem;
+    }
+    input[type="checkbox"] {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+    }
+    input[type="number"] {
+      min-width: 72px;
+    }
+    .play-toggle { min-height: 54px; padding: 0.8rem 1rem; font-size: 1.15rem; }
+    .time-display { font-size: 1.05rem; }
+    .timeline-zoom { width: calc(100% - 24px); height: 88px; padding: 12px; }
+    .timeline-zoom .big-time { min-width: 88px; font-size: 1.2rem; }
   }
 
   .player-controls {
@@ -209,7 +231,9 @@ body {
     background: #0a84ff;
     color: #fff;
     border: none;
-    padding: 0.5rem 0.75rem;
+    min-height: 48px;
+    padding: 0.65rem 0.9rem;
+    font-size: 1.05rem;
     border-radius: 8px;
     font-weight: 600;
     cursor: pointer;
@@ -222,5 +246,15 @@ body {
   .time-display {
     font-family: monospace;
     color: #e0e0e0;
-    font-size: 0.95rem;
+    font-size: 1rem;
+  }
+
+  @media (max-width: 600px) {
+    .player-controls .play-toggle {
+      min-height: 54px;
+      padding: 0.8rem 1rem;
+      font-size: 1.15rem;
+    }
+
+    .time-display { font-size: 1.05rem; }
   }

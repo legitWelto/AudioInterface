@@ -229,6 +229,22 @@ function setup() {
   let zoomBaseTime = 0; // center time when zoom opened
   let zoomRangeSeconds = 30; // max left/right seconds from center
 
+  function positionZoomOverlay() {
+    const timelineRect = timeline.elt.getBoundingClientRect();
+    const overlayRect = zoomOverlay.elt.getBoundingClientRect();
+    const gap = 10;
+    const minTop = 8;
+    const maxTop = Math.max(minTop, window.innerHeight - overlayRect.height - 8);
+    let top = timelineRect.top - overlayRect.height - gap;
+
+    if (top < minTop) {
+      top = Math.min(maxTop, timelineRect.bottom + gap);
+    }
+
+    zoomOverlay.style('top', `${top}px`);
+    zoomOverlay.style('bottom', 'auto');
+  }
+
   function updateUIFromTime() {
     let dur = audioPlayer.duration() || 1;
     let t = audioPlayer.time() || 0;
@@ -333,11 +349,12 @@ function setup() {
 
     // start long-press timer (350ms)
     longPressTimer = setTimeout(() => {
-  // open zoom overlay and lock center time
-  zoomBaseTime = audioPlayer.time() || 0;
-  zoomOverlay.addClass('visible');
-  zoomVisible = true;
-  updateUIFromTime();
+      // open zoom overlay and lock center time
+      zoomBaseTime = audioPlayer.time() || 0;
+      zoomOverlay.addClass('visible');
+      zoomVisible = true;
+      positionZoomOverlay();
+      updateUIFromTime();
     }, 350);
 
     // immediate seek so users can tap to jump
@@ -378,11 +395,12 @@ function setup() {
     e.preventDefault();
     // when interacting directly with zoom, keep it visible
     if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
-  // set baseTime to current center when user starts interacting directly
-  zoomBaseTime = audioPlayer.time() || 0;
-  zoomOverlay.addClass('visible');
-  zoomVisible = true;
-  seekFromElement(zoomTrack, e.clientX);
+    // set baseTime to current center when user starts interacting directly
+    zoomBaseTime = audioPlayer.time() || 0;
+    zoomOverlay.addClass('visible');
+    zoomVisible = true;
+    positionZoomOverlay();
+    seekFromElement(zoomTrack, e.clientX);
   });
 
   zoomTrack.elt.addEventListener('pointerup', (e) => {
@@ -457,7 +475,24 @@ function jumpToCurrentSectionStart() {
 
   const time = audioPlayer.time() || 0;
   const section = getCurrentSection(time) || getLatestStartedSection(time);
-  if (section) jumpTo(section.start);
+  if (!section) return;
+
+  const jumpToPrevious = time - section.start <= 2;
+  if (jumpToPrevious) {
+    const previousSection = sections.reduce((previous, candidate) => {
+      if (candidate.start < section.start && (!previous || candidate.start > previous.start)) {
+        return candidate;
+      }
+      return previous;
+    }, null);
+
+    if (previousSection) {
+      jumpTo(previousSection.start);
+      return;
+    }
+  }
+
+  jumpTo(section.start);
 }
 
 function jumpToNextSectionStart() {
