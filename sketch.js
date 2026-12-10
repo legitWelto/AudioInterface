@@ -2,11 +2,12 @@ let audioPlayer;
 let delayInput;
 let loopCheckboxes = [];
 let sections = [
-  { name: 'Beginning', start: 0, end: 60 },
-  { name: 'Main Part', start: 180, end: 215 },
-  { name: 'Main Part 2', start: 208, end: 225 },
-  { name: 'Main Part 3', start: 222, end: 240 },
-  { name: 'End', start: 302, end: 339 },
+  { name: 'Beginning', start: 0, end: 64 },
+  { name: 'Main Part', start: 58, end: 95 },
+  { name: 'Main Part 2', start: 88, end: 105 },
+  { name: 'Rumba', start: 102, end: 145 },
+  { name: 'End', start: 140, end: 190 },
+  { name: 'End 2', start: 185, end: 199 },
 ];
 
 let loopDelayMs = 4000; // delay before looping
@@ -90,7 +91,7 @@ function setup() {
   });
 
   // Audio
-  audioPlayer = createAudio("song2.mp3");
+  audioPlayer = createAudio("song3.mp3");
   audioPlayer.parent(main);
   // hide default browser controls and build custom UI
   audioPlayer.elt.controls = false;
@@ -115,6 +116,7 @@ function setup() {
       audioPlayer.play();
       playBtn.html('Pause');
       playBtn.removeClass('paused');
+      setSpeedFromInput();
     } else {
       audioPlayer.pause();
       playBtn.html('Play');
