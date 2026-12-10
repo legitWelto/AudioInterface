@@ -5,7 +5,7 @@ body {
     padding: 2rem;
     color: #e0e0e0;
   }
-  
+
   main {
     max-width: 600px;
     margin: 0 auto;
@@ -28,7 +28,7 @@ body {
     margin-bottom: 1rem;
   }
   
-  input[type="text"], button {
+  input[type="text"], input[type="number"], button {
     padding: 0.5rem;
     font-size: 1rem;
     background-color: #2a2a2a;
@@ -169,10 +169,30 @@ body {
   }
 
   @media (max-width: 600px) {
+    body { padding: 0; }
+    main {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+      border-radius: 0;
+      box-shadow: none;
+    }
     .timeline { height: 36px; }
     .timeline-handle { width: 20px; height: 20px; }
     .controls { gap: 0.4rem; }
     button { padding: 0.6rem; }
+    input[type="number"] {
+      box-sizing: border-box;
+      min-width: 62px;
+      min-height: 44px;
+      font-size: 16px;
+    }
   }
 
   .player-controls {
@@ -201,4 +221,3 @@ body {
     color: #e0e0e0;
     font-size: 0.95rem;
   }
-  
