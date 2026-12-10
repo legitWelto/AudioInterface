@@ -24,6 +24,8 @@ body {
   .controls {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
     gap: 0.5rem;
     margin-bottom: 1rem;
   }
@@ -198,6 +200,7 @@ body {
   .player-controls {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 0.75rem;
     margin-bottom: 0.5rem;
   }

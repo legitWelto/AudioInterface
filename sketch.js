@@ -13,6 +13,8 @@ let sections = [
 let loopDelayMs = 4000; // delay before looping
 let loopTimeoutId = null;
 let currentSpeed = 100;
+let lastMediaSessionTitle = null;
+let lastMediaSessionState = null;
 
 // helper: format seconds to MM:SS
 function formatTime(s) {
@@ -20,6 +22,76 @@ function formatTime(s) {
   let m = Math.floor(s / 60);
   let sec = s % 60;
   return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+}
+
+function getCurrentSection(time) {
+  return sections.reduce((current, section) => {
+    if (section.start <= time && time < section.end && (!current || section.start > current.start)) {
+      return section;
+    }
+    return current;
+  }, null);
+}
+
+function getLatestStartedSection(time) {
+  return sections.reduce((latest, section) => {
+    if (section.start <= time && (!latest || section.start > latest.start)) {
+      return section;
+    }
+    return latest;
+  }, null);
+}
+
+function updateMediaSession(time) {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession || !audioPlayer) return;
+
+  const mediaSession = navigator.mediaSession;
+  const section = getCurrentSection(time);
+  const title = section ? section.name : 'Song 3';
+
+  if (typeof MediaMetadata !== 'undefined' && title !== lastMediaSessionTitle) {
+    try {
+      mediaSession.metadata = new MediaMetadata({
+        title,
+        artist: 'AudioInterface',
+        album: 'Song 3',
+      });
+      lastMediaSessionTitle = title;
+    } catch (error) {}
+  }
+
+  const state = audioPlayer.elt.paused ? 'paused' : 'playing';
+  if (state !== lastMediaSessionState) {
+    try {
+      mediaSession.playbackState = state;
+      lastMediaSessionState = state;
+    } catch (error) {}
+  }
+}
+
+function setupMediaSession() {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession) return;
+
+  const mediaSession = navigator.mediaSession;
+  const handlers = {
+    play: () => {
+      audioPlayer.play();
+      setSpeedFromInput();
+    },
+    pause: () => audioPlayer.pause(),
+    previoustrack: () => jumpToCurrentSectionStart(),
+    nexttrack: () => jumpToNextSectionStart(),
+  };
+
+  if (typeof mediaSession.setActionHandler === 'function') {
+    Object.entries(handlers).forEach(([action, handler]) => {
+      try {
+        mediaSession.setActionHandler(action, handler);
+      } catch (error) {}
+    });
+  }
+
+  updateMediaSession(audioPlayer.time() || 0);
 }
 
 function setup() {
@@ -95,6 +167,7 @@ function setup() {
   audioPlayer.parent(main);
   // hide default browser controls and build custom UI
   audioPlayer.elt.controls = false;
+  setupMediaSession();
 
   // Custom player container
   let playerDiv = createDiv().addClass('player');
@@ -205,6 +278,7 @@ function setup() {
       return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
     }
     timeDisplay.html(`${fmt(t)} / ${fmt(dur)}`);
+    updateMediaSession(t);
   }
 
   // pointer helpers
@@ -378,9 +452,24 @@ function jumpTo(time) {
   audioPlayer.time(time);
 }
 
-if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => audioPlayer.play());
-  navigator.mediaSession.setActionHandler('pause', () => audioPlayer.pause());
-  navigator.mediaSession.setActionHandler('seekbackward', () => changeSpeed(-5));
-  navigator.mediaSession.setActionHandler('seekforward', () => changeSpeed(5));
+function jumpToCurrentSectionStart() {
+  if (!audioPlayer) return;
+
+  const time = audioPlayer.time() || 0;
+  const section = getCurrentSection(time) || getLatestStartedSection(time);
+  if (section) jumpTo(section.start);
+}
+
+function jumpToNextSectionStart() {
+  if (!audioPlayer) return;
+
+  const time = audioPlayer.time() || 0;
+  const nextSection = sections.reduce((next, section) => {
+    if (section.start > time && (!next || section.start < next.start)) {
+      return section;
+    }
+    return next;
+  }, null);
+
+  if (nextSection) jumpTo(nextSection.start);
 }
